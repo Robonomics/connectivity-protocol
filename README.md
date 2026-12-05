@@ -93,19 +93,15 @@ Telemetry message wrapped in a `SignedEnvelope` that provides:
 The primary `connectivity-cloud` PubSub broadcaster and fallback Rust `edge pubsub relay`
 MUST publish the same original serialized `SignedEnvelope` bytes to the same topic.
 The `sensors.social` browser clients, broadcaster, and relay MUST all configure the
-topic-aware GossipSub message ID rule below, including on receiving nodes. HTTP/MQTT
+GossipSub message ID rule below for every topic, including on receiving nodes. HTTP/MQTT
 ingress and blockchain anchoring are separate from this GossipSub rule.
 
 ### GossipSub Message ID v1 (normative)
 
 The keywords MUST, MUST NOT, and SHOULD in this section express protocol requirements.
-For this rule, the `sensors.social` namespace consists of the exact topic
-`sensors.social` and topics beginning with `sensors.social/` (case-sensitive).
-The slash is a namespace boundary: `sensors.social-map`, `sensors.social.example`,
-`/sensors.social`, and unrelated map topics are not in this namespace. Topic names
-below are test examples, not a new topic discovery or routing scheme.
-
-For each topic in this namespace, the message ID MUST be the full 32-byte digest:
+For every GossipSub topic on participating nodes, the message ID MUST be the full
+32-byte digest below. Topic names in the examples are test examples, not a new
+topic discovery or routing scheme.
 
 ```text
 SHA-256(domain || topic_length || topic || payload)
@@ -131,12 +127,6 @@ GossipSub API without changing its bytes (for example, `Uint8Array` in JS or
 `gossipsub::MessageId::from(digest.to_vec())` in Rust). Hex in the shared vectors is
 only a display encoding; decode it when comparing byte-valued IDs.
 
-For **all other topics**, implementations MUST delegate to their existing legacy
-message ID function with the original message unchanged. Do not replace the node's
-message ID function globally with an unconditional content hash, and do not assume
-all JS/Rust legacy functions have identical semantics. In particular, preserve
-existing map topic behavior and peer/sequence-number handling.
-
 This is distinct from the truncated, payload-only Meshtastic reassembly ID in
 [Meshtastic v1](transport/meshtastic/v1.md). Neither ID substitutes for the other.
 
@@ -146,10 +136,6 @@ The following JS calculation uses Web Crypto, available in browsers and modern N
 `payload` is a `Uint8Array`. The result is the digest bytes, not a hex string.
 
 ```js
-function isSensorsSocialTopic(topic) {
-  return topic === 'sensors.social' || topic.startsWith('sensors.social/')
-}
-
 async function sensorsSocialMessageId(topic, payload) {
   const encoder = new TextEncoder()
   const domain = encoder.encode('sensors.social/msgid/v1\0')
@@ -163,26 +149,19 @@ async function sensorsSocialMessageId(topic, payload) {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', input))
 }
 
-function topicAwareMessageId(message, legacyMessageId) {
-  return isSensorsSocialTopic(message.topic)
-    ? sensorsSocialMessageId(message.topic, message.data)
-    : legacyMessageId(message)
+function messageId(message) {
+  return sensorsSocialMessageId(message.topic, message.data)
 }
 ```
 
 Adapt the message field names to the installed GossipSub API. Only use the async
 example with APIs that support async message ID callbacks; synchronous APIs need
 a synchronous SHA-256 implementation with exactly the same inputs and digest.
-Retain the original legacy callback rather than approximating it in this wrapper.
 
 Equivalent Rust calculation using `sha2`:
 
 ```rust
 use sha2::{Digest, Sha256};
-
-fn is_sensors_social_topic(topic: &str) -> bool {
-    topic == "sensors.social" || topic.starts_with("sensors.social/")
-}
 
 fn sensors_social_message_id(topic: &str, payload: &[u8]) -> [u8; 32] {
     let topic_bytes = topic.as_bytes();
@@ -196,11 +175,10 @@ fn sensors_social_message_id(topic: &str, payload: &[u8]) -> [u8; 32] {
 }
 ```
 
-In Rust, configure `message_id_fn` to branch on `message.topic.as_str()`, call this
-calculation only when `is_sensors_social_topic` returns true, and otherwise call the
-unchanged legacy function. Use the exact wire topic name; do not hash a transformed
-topic identifier. All participating nodes must deploy the same selection rule;
-mixed legacy/content-ID peers do not provide consistent duplicate suppression.
+In Rust, configure `message_id_fn` to call this calculation with
+`message.topic.as_str()` and `&message.data` for every message. Use the exact wire
+topic name; do not hash a transformed topic identifier. All participating nodes
+must deploy Message ID v1 to provide consistent duplicate suppression.
 These are reference calculations, not changes to the external node implementations.
 
 ### Shared conformance vectors
@@ -213,11 +191,8 @@ valid Ed25519-signed `SignedEnvelope`; its signature covers `sensor_id || nonce 
 message` exactly as defined in [envelope.proto](crypto/v1/envelope.proto).
 The arbitrary binary and JSON vectors test hashing only, not envelope validity.
 
-JS and Rust node tests MUST consume all vectors and compare digest bytes. For every
-`legacy_vectors` entry, inject a legacy callback returning a distinctive sentinel
-ID, assert it is called exactly once with the unchanged message, and assert that
-its sentinel is returned unchanged. For content vectors, assert the legacy
-callback is never called. Also check that the peer/sequence variants have equal
+JS and Rust node tests MUST consume all vectors and compare digest bytes.
+Also check that the peer/sequence variants have equal
 IDs and the different-topic, different-payload, and differently spaced raw JSON
 pairs have unequal IDs. This repository has no JS/Rust runtime or test harness;
 these conformance tests belong in the participating implementation repositories.
@@ -241,10 +216,9 @@ a hash or mock-cache test) with these steps:
    prove that both publications actually reached it. Assert equal message IDs and
    exactly **one** receiver GossipSub message event across both arrivals. A suppressed
    local publish or an absent fallback arrival is not a successful test.
-5. As controls, send the same bytes on a second namespace topic and different
-   signed envelope bytes on the first topic; each must yield a new event. Subscribe
-   to an existing non-namespace map topic and assert its baseline legacy IDs and
-   delivery behavior remain unchanged.
+5. As controls, send the same bytes on a second topic and different signed envelope
+   bytes on the first topic; each must yield a new event. Repeat the duplicate
+   publication test on a map topic to verify Message ID v1 also applies there.
 
 Use deterministic connection/arrival barriers and a bounded observation interval
 shorter than duplicate-cache retention rather than relying only on sleeps. Fresh

@@ -3,6 +3,13 @@
   "domain_hex": "73656e736f72732e736f6369616c2f6d736769642f763100",
   "content_vectors": [
     {
+      "id": "map-topic",
+      "topic": "map",
+      "topic_length_be_hex": "00000003",
+      "payload_hex": "00ff807b7d0a",
+      "expected_digest_hex": "1c69a7f3d8f58bf6c31e3138c2e616ad3ffc193a4858236aac2f33facbc7a81d"
+    },
+    {
       "id": "empty",
       "topic": "sensors.social",
       "topic_length_be_hex": "0000000e",
@@ -87,13 +94,5 @@
       "sequence_hex": "0000000000000002",
       "expected_digest_hex": "bed0d5a39ba0f48a094b6a1c1432a233cb262836d8dcab52b2ef6cd2b2b0026e"
     }
-  ],
-  "legacy_vectors": [
-    { "topic": "map", "payload_hex": "00ff807b7d0a", "expected_selection": "legacy" },
-    { "topic": "sensors.social-map", "payload_hex": "00ff807b7d0a", "expected_selection": "legacy" },
-    { "topic": "sensors.social.example", "payload_hex": "00ff807b7d0a", "expected_selection": "legacy" },
-    { "topic": "/sensors.social", "payload_hex": "00ff807b7d0a", "expected_selection": "legacy" },
-    { "topic": "Sensors.social/telemetry", "payload_hex": "00ff807b7d0a", "expected_selection": "legacy" },
-    { "topic": "", "payload_hex": "00ff807b7d0a", "expected_selection": "legacy" }
   ]
 }
