@@ -13,9 +13,8 @@ import "device/v1/urban.proto";
 
 // Non-measurement metadata.
 message Meta {
-  // Robonomics CPS node identifier.
-  // Omitted value is interpreted as node_id = 0.
-  uint64 node_id = 1;
+  reserved 1;
+  reserved "node_id";
 
   // Unix timestamp in milliseconds (UTC).
   // Time associated with the measurement set in this Message.
