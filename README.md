@@ -64,7 +64,7 @@ There is no `schema_version` field inside `Message` — the path / `package sens
 
 Telemetry message wrapped in a `SignedEnvelope` that provides:
 - **`sensor_id`** — Unique device identifier (persistent across restarts)
-- **`nonce`** — Random value to prevent replay attacks (e.g., UUID v4)
+- **`nonce`** — Random value to prevent replay attacks, exactly 16 bytes (e.g., UUID v4 bytes)
 - **`message`** — The actual measurements data, including `Meta.timestamp` (UTC, ms)
 - **`signature`** — Ed25519 signature
 
@@ -73,6 +73,8 @@ Telemetry message wrapped in a `SignedEnvelope` that provides:
 **The signature is computed over the exact bytes of the envelope fields.**
 
     signature = sign(sensor_id <> nonce <> message)
+
+The fields are concatenated without length prefixes. `sensor_id` (32 bytes) and `nonce` (16 bytes) have fixed lengths, so the split of the signed bytes is unambiguous. Receivers **must** reject an envelope whose `nonce` is not exactly 16 bytes: if the nonce length could vary, bytes could move between `nonce` and `message` without breaking the signature.
 
 **DO NOT** re-encode envelope. Protobuf serialization is **not deterministic** — re-encoding may produces different bytes, which:
 1. **Breaks the signature** (validation will fail)

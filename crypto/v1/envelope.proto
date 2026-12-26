@@ -8,8 +8,10 @@ message SignedEnvelope {
   // Used as unique device identifier.
   bytes sensor_id = 1;
 
-  // Random nonce to prevent replay attacks (16-32 bytes recommended).
-  // Should be unique for each request (e.g., random bytes or UUID bytes).
+  // Random nonce to prevent replay attacks: exactly 16 bytes.
+  // Must be unique for each envelope (e.g., 16 random bytes or UUID bytes).
+  // A fixed length keeps the boundary between nonce and message fixed in the
+  // signed bytes; receivers reject any other length.
   bytes nonce = 2;
 
   // The actual telemetry as raw protobuf bytes.
