@@ -31,5 +31,16 @@ message Message {
 
     // Indoor environmental monitoring
     device.v1.Insight insight = 3;
+
+    // Readings that were measured earlier and not delivered (see backlog.md).
+    Backlog backlog = 4;
   }
+}
+
+// Late readings carried in a message signed at send time.
+// metadata.timestamp of the enclosing Message is the send time; each item
+// carries its own measured time. Items MUST NOT themselves be backlogs.
+message Backlog {
+  // Oldest first, strictly increasing metadata.timestamp.
+  repeated Message items = 1;
 }
